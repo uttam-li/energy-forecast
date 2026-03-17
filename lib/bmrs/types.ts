@@ -69,9 +69,3 @@ export interface ForecastMonitoringResponse {
     }
     points: ForecastMonitoringPoint[]
 }
-
-export interface MonitorQueryInput {
-    startTime: string
-    endTime: string
-    horizonHours: string
-}

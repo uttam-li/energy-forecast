@@ -1,7 +1,7 @@
 import { BmrsHttpClient } from "@/lib/bmrs/bmrs-http-client";
-import type { TimeRange, WindActualPoint, FuelHhStreamRecord } from "./types";
-import { toSettlementDate } from "./utils";
-import { DataShapeError } from "./errors";
+import type { TimeRange, WindActualPoint, FuelHhStreamRecord } from "@/lib/bmrs/types";
+import { toSettlementDate } from "@/lib/bmrs/utils";
+import { DataShapeError } from "@/lib/bmrs/errors";
 
 export class FuelHhService {
     private readonly client: BmrsHttpClient
@@ -47,7 +47,7 @@ export class FuelHhService {
         const pointsByTargetTime = new Map<string, WindActualPoint>()
 
         for(const point of points) {
-            const existing = pointsByTargetTime.get(point.publishTime)
+            const existing = pointsByTargetTime.get(point.targetTime)
 
             if(!existing) {
                 pointsByTargetTime.set(point.targetTime, point)

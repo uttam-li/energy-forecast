@@ -28,48 +28,119 @@ export class ForecastAlignmentService {
     const actualByTargetTime = new Map(
       actualPoints.map((point) => [point.targetTime, point])
     )
-    const forecastsByTargetTime = this.groupForecastsByTargetTime(forecastPoints)
+
+    const forecastsByTargetTime = this.groupForecastsByTargetTime(
+      forecastPoints
+    )
+
+    // Select a single forecast per forecast target time using the horizon filter
+    const selectedForecastDetails: Array<{
+      targetTime: string
+      forecast: WindForecastPoint
+    }> = []
+
+    for (const [targetTime, candidates] of forecastsByTargetTime.entries()) {
+      const selected = this.selectLatestForecastForTarget(
+        targetTime,
+        candidates ?? [],
+        horizonHours
+      )
+
+      if (selected) {
+        selectedForecastDetails.push({ targetTime, forecast: selected })
+      }
+    }
+
+    selectedForecastDetails.sort((a, b) =>
+      new Date(a.targetTime).getTime() - new Date(b.targetTime).getTime()
+    )
+
+    const selectedForecastMap = new Map(
+      selectedForecastDetails.map((d) => [d.targetTime, d.forecast])
+    )
+
+    const selectedForecastEntries = selectedForecastDetails.map((d) => ({
+      targetTime: d.targetTime,
+      generationMw: d.forecast.generationMw,
+    }))
 
     const allTargetTimes = new Set<string>([
       ...actualByTargetTime.keys(),
-      ...forecastsByTargetTime.keys(),
+      ...selectedForecastEntries.map((e) => e.targetTime),
     ])
 
-    const points = [...allTargetTimes]
-      .sort((firstTargetTime, secondTargetTime) => {
-        return (
-          new Date(firstTargetTime).getTime() -
-          new Date(secondTargetTime).getTime()
-        )
-      })
-      .map((targetTime): ForecastMonitoringPoint => {
-        const actual = actualByTargetTime.get(targetTime)
-        const selectedForecast = this.selectLatestForecastForTarget(
-          targetTime,
-          forecastsByTargetTime.get(targetTime) ?? [],
-          horizonHours
-        )
+    const sortedTargetTimes = [...allTargetTimes].sort((a, b) =>
+      new Date(a).getTime() - new Date(b).getTime()
+    )
 
-        const actualGenerationMw = actual?.generationMw ?? null
-        const forecastGenerationMw = selectedForecast?.generationMw ?? null
+    function interpolateForecastValue(timeMs: number): number | null {
+      if (!selectedForecastEntries.length) return null
 
-        const signedErrorMw =
-          actualGenerationMw === null || forecastGenerationMw === null
-            ? null
-            : forecastGenerationMw - actualGenerationMw
+      // exact match?
+      const exact = selectedForecastEntries.find(
+        (e) => new Date(e.targetTime).getTime() === timeMs
+      )
+      if (exact) return exact.generationMw
 
-        return {
-          targetTime,
-          actualGenerationMw,
-          forecastGenerationMw,
-          forecastPublishTime: selectedForecast?.publishTime ?? null,
-          selectedHorizonHours: horizonHours,
-          realizedHorizonHours: selectedForecast?.horizonHours ?? null,
-          signedErrorMw,
-          absoluteErrorMw:
-            signedErrorMw === null ? null : Math.abs(signedErrorMw),
-        }
-      })
+      // find neighbors
+      let prevIndex = -1
+      for (let i = 0; i < selectedForecastEntries.length; i++) {
+        const t = new Date(selectedForecastEntries[i].targetTime).getTime()
+        if (t < timeMs) prevIndex = i
+        else break
+      }
+
+      const nextIndex = prevIndex + 1
+
+      if (prevIndex === -1 && nextIndex < selectedForecastEntries.length) {
+        return selectedForecastEntries[nextIndex].generationMw
+      }
+
+      if (prevIndex !== -1 && nextIndex >= selectedForecastEntries.length) {
+        return selectedForecastEntries[prevIndex].generationMw
+      }
+
+      if (prevIndex === -1 || nextIndex >= selectedForecastEntries.length)
+        return null
+
+      const prev = selectedForecastEntries[prevIndex]
+      const next = selectedForecastEntries[nextIndex]
+
+      const tPrev = new Date(prev.targetTime).getTime()
+      const tNext = new Date(next.targetTime).getTime()
+
+      if (tNext === tPrev) return prev.generationMw
+
+      const ratio = (timeMs - tPrev) / (tNext - tPrev)
+      return prev.generationMw + ratio * (next.generationMw - prev.generationMw)
+    }
+
+    const points = sortedTargetTimes.map((targetTime): ForecastMonitoringPoint => {
+      const actual = actualByTargetTime.get(targetTime)
+
+      const timeMs = new Date(targetTime).getTime()
+      const forecastExact = selectedForecastMap.get(targetTime)
+      const forecastGenerationMw =
+        forecastExact?.generationMw ?? interpolateForecastValue(timeMs)
+
+      const actualGenerationMw = actual?.generationMw ?? null
+
+      const signedErrorMw =
+        actualGenerationMw === null || forecastGenerationMw === null
+          ? null
+          : forecastGenerationMw - actualGenerationMw
+
+      return {
+        targetTime,
+        actualGenerationMw,
+        forecastGenerationMw,
+        forecastPublishTime: forecastExact?.publishTime ?? null,
+        selectedHorizonHours: horizonHours,
+        realizedHorizonHours: forecastExact?.horizonHours ?? null,
+        signedErrorMw,
+        absoluteErrorMw: signedErrorMw === null ? null : Math.abs(signedErrorMw),
+      }
+    })
 
     return {
       meta: {

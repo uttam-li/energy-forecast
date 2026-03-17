@@ -1,5 +1,5 @@
-import { DatesetName } from "./types"
-import { ApiRequestError, DataShapeError, RateLimitError } from "./errors"
+import { DatesetName } from "@/lib/bmrs/types"
+import { ApiRequestError, DataShapeError, RateLimitError } from "@/lib/bmrs/errors"
 
 interface BmrsHttpClientOptions {
     baseURL: string
