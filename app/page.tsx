@@ -1,5 +1,5 @@
-import ForecastDashboared from "@/components/forecast/forecast-dashboard";
+import ForecastDashboard from "@/components/forecast/forecast-dashboard"
 
 export default function Page() {
-  return <ForecastDashboared />
+  return <ForecastDashboard />
 }

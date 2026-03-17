@@ -11,8 +11,9 @@ import { Button } from "@/components/ui/button"
 import { IconChevronDown } from "@tabler/icons-react"
 import { Calendar } from "./calendar"
 import { Input } from "./input"
-import { format } from "date-fns"
+import { enIN } from "date-fns/locale"
 import { cn } from "@/lib/utils"
+import { formatIndianDateWithWeekday } from "@/lib/date-format"
 
 interface DateTimePickerProperties {
   id: string
@@ -46,16 +47,18 @@ const DateTimePicker = ({
   disabled,
   ariaInvalid,
 }: DateTimePickerProperties) => {
-    const [open, setOpen] = useState<boolean>(false)
+  const [open, setOpen] = useState<boolean>(false)
 
-     const selectedDate = parseDateTime(value)
+  const selectedDate = parseDateTime(value)
   const selectedTime = selectedDate
     ? `${String(selectedDate.getHours()).padStart(2, "0")}:${String(
         selectedDate.getMinutes()
       ).padStart(2, "0")}`
     : "00:00"
 
-  const displayLabel = selectedDate ? format(selectedDate, "PPP") : "Select date"
+  const displayLabel = selectedDate
+    ? formatIndianDateWithWeekday(selectedDate)
+    : "Select date"
 
   function handleDateSelect(date: Date | undefined) {
     if (!date) return
@@ -82,7 +85,7 @@ const DateTimePicker = ({
     onChange(toLocalDateTimeInputValue(nextDate))
   }
   return (
-    <FieldGroup className="flex-row items-end gap-3">
+    <FieldGroup className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_7rem] sm:items-end">
       <Field>
         <FieldLabel htmlFor={`${id}-date`}>Date</FieldLabel>
         <Popover open={open} onOpenChange={setOpen}>
@@ -92,7 +95,10 @@ const DateTimePicker = ({
               id={`${id}-date`}
               disabled={disabled}
               aria-invalid={ariaInvalid || undefined}
-              className={cn("w-32 justify-between font-normal", !selectedDate && "text-muted-foreground")}
+              className={cn(
+                "w-full justify-between font-normal",
+                !selectedDate && "text-muted-foreground"
+              )}
             >
               {displayLabel}
               <IconChevronDown />
@@ -103,13 +109,14 @@ const DateTimePicker = ({
               mode="single"
               selected={selectedDate ?? undefined}
               captionLayout="dropdown"
+              locale={enIN}
               defaultMonth={selectedDate ?? undefined}
               onSelect={handleDateSelect}
             />
           </PopoverContent>
         </Popover>
       </Field>
-      <Field className="w-32">
+      <Field className="w-full sm:w-28">
         <FieldLabel htmlFor={`${id}-time`}>Time</FieldLabel>
         <Input
           type="time"

@@ -8,7 +8,7 @@ import {
 } from "@/lib/bmrs/types"
 import { WindForService } from "@/lib/bmrs/windfor-service"
 
-const HOUR_IN_MS = 60 * 60 * 1000
+const HORIZON_TOLERANCE_HOURS = 1 / 60
 
 export class ForecastAlignmentService {
   constructor(
@@ -41,7 +41,6 @@ export class ForecastAlignmentService {
 
     for (const [targetTime, candidates] of forecastsByTargetTime.entries()) {
       const selected = this.selectLatestForecastForTarget(
-        targetTime,
         candidates ?? [],
         horizonHours
       )
@@ -184,30 +183,24 @@ export class ForecastAlignmentService {
   }
 
   private selectLatestForecastForTarget(
-    targetTime: string,
     candidates: WindForecastPoint[],
     horizonHours: number
   ): WindForecastPoint | null {
-    const targetDate = new Date(targetTime)
-    const earliestAllowedPublish = new Date(
-      targetDate.getTime() - MAX_FORECAST_HORIZON_HOURS * HOUR_IN_MS
-    )
-    const latestAllowedPublish = new Date(
-      targetDate.getTime() - horizonHours * HOUR_IN_MS
-    )
-
     let selected: WindForecastPoint | null = null
 
     for (const forecast of candidates) {
+      if (forecast.horizonHours + HORIZON_TOLERANCE_HOURS < horizonHours) {
+        continue
+      }
+
+      if (
+        forecast.horizonHours - HORIZON_TOLERANCE_HOURS >
+        MAX_FORECAST_HORIZON_HOURS
+      ) {
+        continue
+      }
+
       const publishDate = new Date(forecast.publishTime)
-
-      if (publishDate < earliestAllowedPublish) {
-        continue
-      }
-
-      if (publishDate > latestAllowedPublish) {
-        continue
-      }
 
       if (!selected || publishDate > new Date(selected.publishTime)) {
         selected = forecast

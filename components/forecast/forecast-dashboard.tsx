@@ -1,6 +1,7 @@
 "use client"
 
 import { startTransition, useMemo, useState } from "react"
+import { subDays, subHours } from "date-fns"
 import {
   Card,
   CardContent,
@@ -8,13 +9,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import MonitorControts from "./monitor-controls"
-import { subDays } from "date-fns"
+import MonitorControls from "./monitor-controls"
 import { useMonitorData, type MonitorQuery } from "../hooks/use-monitor-data"
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert"
 import { IconAlertTriangle, IconCloudOff } from "@tabler/icons-react"
 import { Skeleton } from "../ui/skeleton"
-import { MointorChart } from "./monitor-chart"
+import { MonitorChart } from "./monitor-chart"
 import {
   Empty,
   EmptyContent,
@@ -24,6 +24,12 @@ import {
   EmptyTitle,
 } from "../ui/empty"
 import { Button } from "../ui/button"
+import {
+  formatIndianDateTimeWithSeconds,
+  formatIndianShortDateTime,
+} from "@/lib/date-format"
+
+const QUICK_RANGE_OPTIONS = [6, 12, 24, 48] as const
 
 function formatForDateTimeInput(date: Date): string {
   const year = date.getFullYear()
@@ -38,7 +44,7 @@ function formatForDateTimeInput(date: Date): string {
 const createDefaultValues = () => {
   const endTime = new Date()
   const startTime = subDays(endTime, 1)
-  console.log(new Date(), formatForDateTimeInput(startTime), formatForDateTimeInput(endTime))
+
   return {
     startTimeInput: formatForDateTimeInput(startTime),
     endTimeInput: formatForDateTimeInput(endTime),
@@ -58,7 +64,13 @@ function buildQuery(
   }
 }
 
-const ForecastDashboared = () => {
+function formatAppliedWindow(startTime: string, endTime: string): string {
+  return `${formatIndianShortDateTime(startTime)} – ${formatIndianShortDateTime(
+    endTime
+  )}`
+}
+
+const ForecastDashboard = () => {
   const defaults = useMemo(() => createDefaultValues(), [])
   const [startTimeInput, setStartTimeInput] = useState(defaults.startTimeInput)
   const [endTimeInput, setEndTimeInput] = useState(defaults.endTimeInput)
@@ -74,8 +86,15 @@ const ForecastDashboared = () => {
 
   const { data, isLoading, error, refetch } = useMonitorData(query)
 
-  const chartPonits = data?.points ?? []
-  const chartHasData = chartPonits.length > 0
+  const chartPoints = data?.points ?? []
+  const chartHasData = chartPoints.length > 0
+  const appliedWindowLabel = useMemo(
+    () => formatAppliedWindow(query.startTime, query.endTime),
+    [query.endTime, query.startTime]
+  )
+  const generatedAtLabel = data?.meta.generatedAt
+    ? formatIndianDateTimeWithSeconds(data.meta.generatedAt)
+    : null
 
   function onApply() {
     const startDate = new Date(startTimeInput)
@@ -87,7 +106,7 @@ const ForecastDashboared = () => {
     }
 
     if (startDate >= endDate) {
-      setValidationError("Start time must of earlier then end time")
+      setValidationError("Start time must be earlier than end time")
       return
     }
 
@@ -97,69 +116,137 @@ const ForecastDashboared = () => {
     })
   }
 
+  function onQuickRangeSelect(hours: number) {
+    const endTime = new Date()
+    const startTime = subHours(endTime, hours)
+    const nextStartTimeInput = formatForDateTimeInput(startTime)
+    const nextEndTimeInput = formatForDateTimeInput(endTime)
+
+    setStartTimeInput(nextStartTimeInput)
+    setEndTimeInput(nextEndTimeInput)
+    setValidationError(null)
+
+    startTransition(() => {
+      setQuery(buildQuery(nextStartTimeInput, nextEndTimeInput, horizonHours))
+    })
+  }
+
+  function onReset() {
+    const nextDefaults = createDefaultValues()
+
+    setStartTimeInput(nextDefaults.startTimeInput)
+    setEndTimeInput(nextDefaults.endTimeInput)
+    setHorizonHours(nextDefaults.horizonHours)
+    setValidationError(null)
+
+    startTransition(() => {
+      setQuery(
+        buildQuery(
+          nextDefaults.startTimeInput,
+          nextDefaults.endTimeInput,
+          nextDefaults.horizonHours
+        )
+      )
+    })
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Wind Generation Forecast</CardTitle>
-          <CardDescription>
-            Analyze the wind generation data of Great Britain based on the selected time window and forecast horizon.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          <MonitorControts
-            startTimeValue={startTimeInput}
-            endTimeValue={endTimeInput}
-            horizonHoursValue={horizonHours}
-            onStartTimeChange={setStartTimeInput}
-            onEndTimeChange={setEndTimeInput}
-            onHorizonHoursChange={setHorizonHours}
-            onApply={onApply}
-            isApplyDisabled={isLoading}
-            validationError={validationError}
-          />
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
+          Wind Generation Forecast Monitor
+        </h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Compare forecasted and actual wind generation, then tune the time window
+          and horizon to inspect forecasting performance.
+        </p>
+      </div>
 
-          {error ? (
-            <Alert variant="destructive">
-              <IconAlertTriangle />
-              <AlertTitle>Failed to load monitor data</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
+      <div className="grid items-start gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <Card className="xl:sticky xl:top-6">
+          <CardHeader className="pb-4">
+            <CardTitle>Query Controls</CardTitle>
+            <CardDescription>
+              Pick a time range and horizon for the chart.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MonitorControls
+              startTimeValue={startTimeInput}
+              endTimeValue={endTimeInput}
+              horizonHoursValue={horizonHours}
+              quickRangeOptions={QUICK_RANGE_OPTIONS}
+              onStartTimeChange={setStartTimeInput}
+              onEndTimeChange={setEndTimeInput}
+              onHorizonHoursChange={setHorizonHours}
+              onQuickRangeSelect={onQuickRangeSelect}
+              onApply={onApply}
+              onReset={onReset}
+              isApplyDisabled={isLoading}
+              validationError={validationError}
+            />
+          </CardContent>
+        </Card>
 
-          {isLoading ? (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-90 w-full rounded-xl" />
-              <div className="grid gap-2 md:grid-cols-3">
-                <Skeleton className="h-6 w-full" />
-                <Skeleton className="h-6 w-full" />
-                <Skeleton className="h-6 w-full" />
+        <Card>
+          <CardHeader className="gap-1">
+            <CardTitle>Forecast vs Actual Generation</CardTitle>
+            <CardDescription className="space-y-1">
+              <div>{appliedWindowLabel} • Horizon {query.horizonHours}h</div>
+              {data?.meta ? (
+                <div>
+                  {data.meta.pointCount.toLocaleString()} points
+                  {generatedAtLabel ? ` • Updated ${generatedAtLabel}` : ""}
+                </div>
+              ) : null}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {error ? (
+              <Alert variant="destructive">
+                <IconAlertTriangle />
+                <AlertTitle>Failed to load monitor data</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            {isLoading ? (
+              <div className="flex flex-col gap-3">
+                <Skeleton className="h-80 w-full rounded-xl sm:h-95" />
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                </div>
               </div>
-            </div>
-          ) : chartHasData ? (
-            <MointorChart points={chartPonits} />
-          ) : (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <IconCloudOff />
-                </EmptyMedia>
-                <EmptyTitle>No data for selected range</EmptyTitle>
-                <EmptyDescription>
-                  Try a wider time window or a lower forecast horizon.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button variant="outline" size="sm" onClick={refetch}>
-                  Retry
-                </Button>
-              </EmptyContent>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
+            ) : chartHasData ? (
+              <MonitorChart points={chartPoints} />
+            ) : (
+              <Empty className="border">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <IconCloudOff />
+                  </EmptyMedia>
+                  <EmptyTitle>No data for selected range</EmptyTitle>
+                  <EmptyDescription>
+                    Try a wider time window or a lower forecast horizon.
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent className="flex-row justify-center">
+                  <Button variant="outline" size="sm" onClick={refetch}>
+                    Retry
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={onReset}>
+                    Reset filters
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }
 
-export default ForecastDashboared
+export default ForecastDashboard
