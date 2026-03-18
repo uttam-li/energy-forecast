@@ -28,6 +28,8 @@ import {
   formatIndianDateTimeWithSeconds,
   formatIndianShortDateTime,
 } from "@/lib/date-format"
+import { Separator } from "../ui/separator"
+import { validateMonitorFormInput } from "@/lib/validation/monitor-query"
 
 const QUICK_RANGE_OPTIONS = [6, 12, 24, 48] as const
 
@@ -97,16 +99,14 @@ const ForecastDashboard = () => {
     : null
 
   function onApply() {
-    const startDate = new Date(startTimeInput)
-    const endDate = new Date(endTimeInput)
+    const validationResult = validateMonitorFormInput({
+      startTimeInput,
+      endTimeInput,
+      horizonHours,
+    })
 
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
-      setValidationError("Please provide valid start and end time")
-      return
-    }
-
-    if (startDate >= endDate) {
-      setValidationError("Start time must be earlier than end time")
+    if (!validationResult.success) {
+      setValidationError(validationResult.message)
       return
     }
 
@@ -157,18 +157,19 @@ const ForecastDashboard = () => {
           Wind Generation Forecast Monitor
         </h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Compare forecasted and actual wind generation, then tune the time window
-          and horizon to inspect forecasting performance.
+          Compare forecasted and actual wind generation, then tune the time
+          window and horizon to inspect forecasting performance.
         </p>
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
         <Card className="xl:sticky xl:top-6">
-          <CardHeader className="pb-4">
+          <CardHeader className="pb-4 text-center">
             <CardTitle>Query Controls</CardTitle>
             <CardDescription>
               Pick a time range and horizon for the chart.
             </CardDescription>
+            <Separator className="mt-2" />
           </CardHeader>
           <CardContent>
             <MonitorControls
@@ -190,13 +191,17 @@ const ForecastDashboard = () => {
 
         <Card>
           <CardHeader className="gap-1">
-            <CardTitle>Forecast vs Actual Generation</CardTitle>
-            <CardDescription className="space-y-1">
-              <div>{appliedWindowLabel} • Horizon {query.horizonHours}h</div>
+            <CardTitle className="mx-auto mb-2">Forecast vs Actual Generation</CardTitle>
+            <Separator />
+            <CardDescription className="w-full space-y-1">
+              <div className="flex items-center justify-between">
+                <div className="font-semibold">Range: {appliedWindowLabel}</div>
+                <div className="font-bold">Horizon: {query.horizonHours}h</div>
+              </div>
               {data?.meta ? (
-                <div>
+                <div className="flex items-center justify-between text-xs">
+                  {generatedAtLabel ? <div>Last updated: {generatedAtLabel}</div> : ""}
                   {data.meta.pointCount.toLocaleString()} points
-                  {generatedAtLabel ? ` • Updated ${generatedAtLabel}` : ""}
                 </div>
               ) : null}
             </CardDescription>

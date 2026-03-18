@@ -4,15 +4,14 @@ import { useMemo } from "react"
 import { Slider } from "@/components/ui/slider"
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
   FieldSet,
 } from "@/components/ui/field"
 import DateTimePicker from "@/components/ui/date-time-picker"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "../ui/spinner"
 
 interface MonitorControlsProperties {
   startTimeValue: string
@@ -62,11 +61,6 @@ const MonitorControls = ({
 
   return (
     <FieldSet className="gap-5">
-      <FieldLegend variant="label">Filters</FieldLegend>
-      <FieldDescription className="-mt-3">
-        Choose a time window and forecast horizon, then apply to refresh the chart.
-      </FieldDescription>
-
       <FieldGroup className="gap-4">
         <Field data-invalid={isInvalid}>
           <FieldLabel>Start Time</FieldLabel>
@@ -78,7 +72,6 @@ const MonitorControls = ({
             disabled={isApplyDisabled}
           />
         </Field>
-
         <Field>
           <FieldLabel>End Time</FieldLabel>
           <DateTimePicker
@@ -89,7 +82,6 @@ const MonitorControls = ({
             disabled={isApplyDisabled}
           />
         </Field>
-
         <Field>
           <FieldLabel>Quick Ranges</FieldLabel>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -107,14 +99,10 @@ const MonitorControls = ({
               </Button>
             ))}
           </div>
-          <FieldDescription>
-            Quick range shortcuts update start and end time to end at now.
-          </FieldDescription>
         </Field>
-
         <Field>
           <FieldLabel>Forecast Horizon</FieldLabel>
-          <div className="flex w-full flex-col gap-2">
+          <div className="flex w-full flex-row gap-2">
             <Slider
               id="horizon-slider"
               min={0}
@@ -125,14 +113,9 @@ const MonitorControls = ({
               className="py-1"
               disabled={isApplyDisabled}
             />
-            <div className="flex items-center justify-between text-sm">
-              <FieldDescription>
-                Forecast lead time used for each target timestamp.
-              </FieldDescription>
-              <span className="font-medium tabular-nums">
+              <span className="font-bold tabular-nums pl-4">
                 {horizonHoursValue}h
               </span>
-            </div>
           </div>
         </Field>
 
@@ -144,9 +127,8 @@ const MonitorControls = ({
               disabled={isApplyDisabled}
               className="w-full sm:flex-1"
             >
-              {isApplyDisabled ? "Updating..." : "Apply filters"}
+              {isApplyDisabled ? <div className="flex flex-row gap-1 items-center"><Spinner /> Updating</div> : "Apply filters"}
             </Button>
-
             <Button
               type="button"
               onClick={onReset}
@@ -164,13 +146,6 @@ const MonitorControls = ({
             <FieldError>{validationError}</FieldError>
           </Field>
         ) : null}
-
-        <Field>
-          <FieldDescription>
-            Data shown in local time. Changes are fetched when you apply filters
-            or select a quick range.
-          </FieldDescription>
-        </Field>
       </FieldGroup>
     </FieldSet>
   )

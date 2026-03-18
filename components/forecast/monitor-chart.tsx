@@ -69,15 +69,6 @@ function formatAxisValue(value: number): string {
   return `${rounded}`
 }
 
-function formatSignedMetric(value: number | null): string {
-  if (value === null || Number.isNaN(value)) {
-    return "—"
-  }
-
-  const sign = value > 0 ? "+" : ""
-  return `${sign}${Math.round(value).toLocaleString()} MW`
-}
-
 function subscribeToMobileViewport(callback: () => void): () => void {
   const mediaQuery = window.matchMedia("(max-width: 640px)")
   mediaQuery.addEventListener("change", callback)
@@ -240,36 +231,12 @@ export function MonitorChart({ points }: MonitorChartProperties) {
           </ChartContainer>
         </div>
       </div>
-
       <div className="grid gap-3 text-sm sm:grid-cols-3">
-        <div className="rounded-lg border bg-muted/30 p-3">
-          <p className="text-muted-foreground">Forecast coverage</p>
-          <p className="font-medium tabular-nums">
-            {summary.forecastPoints.toLocaleString()} / {points.length.toLocaleString()}
-          </p>
-        </div>
-        <div className="rounded-lg border bg-muted/30 p-3">
-          <p className="text-muted-foreground">Comparable points</p>
-          <p className="font-medium tabular-nums">
-            {summary.comparablePoints.toLocaleString()} / {points.length.toLocaleString()}
-          </p>
-        </div>
         <div className="rounded-lg border bg-muted/30 p-3">
           <p className="text-muted-foreground">Mean absolute error</p>
           <p className="font-medium tabular-nums">
             {formatMetric(summary.averageAbsoluteError)}
           </p>
-        </div>
-        <div className="rounded-lg border bg-muted/30 p-3 sm:col-span-3">
-          <p className="text-muted-foreground">Latest signed error</p>
-          <p className="font-medium tabular-nums">
-            {formatSignedMetric(summary.latestSignedError)}
-          </p>
-          {summary.latestPointTime ? (
-            <p className="text-xs text-muted-foreground">
-              {formatIndianShortDateTime(summary.latestPointTime)}
-            </p>
-          ) : null}
         </div>
       </div>
     </div>

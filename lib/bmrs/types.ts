@@ -18,16 +18,6 @@ export interface FuelHhStreamRecord {
     generation: number
 }
 
-export interface FuelHhStreamRecord {
-    dataset: string
-    publishTime: string
-    startTime: string
-    settlementDate: string
-    settlementPeriod: number
-    fuelType: string
-    generation: number
-}
-
 export interface WindForStreamRecord {
     dataset: string
     publishTime: string
